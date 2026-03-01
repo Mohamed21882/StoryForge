@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StoryForge — AI Storybook Creator</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.26.5/babel.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&family=Caveat:wght@500;600&display=swap" rel="stylesheet">
+    <style>
+        /* ============================================================
+           StoryForge — Global Styles
+           ============================================================ */
+        :root {
+            --primary: #6C63FF;
+            --primary-light: #8B83FF;
+            --primary-dark: #4A42DB;
+            --secondary: #FF6584;
+            --accent: #FFD166;
+            --bg: #FFF8F0;
+            --bg-card: #FFFFFF;
+            --text: #2D3436;
+            --text-light: #636E72;
+            --text-muted: #B2BEC3;
+            --shadow: 0 4px 24px rgba(0,0,0,0.08);
+            --shadow-lg: 0 12px 48px rgba(0,0,0,0.12);
+            --radius: 16px;
+            --radius-sm: 8px;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+        }
+
+        /* ============================================================
+           Layout
+           ============================================================ */
+        .app-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 24px;
+        }
+
+        /* Header */
+        .header {
+            text-align: center;
+            padding: 40px 0 32px;
+        }
+        .header h1 {
+            font-size: 2.8rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 8px;
+        }
+        .header p {
+            font-size: 1.1rem;
+            color: var(--text-light);
+        }
+        .header .badge {
+            display: inline-block;
+            background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+            color: white;
+            padding: 4px 14px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            margin-top: 8px;
+        }
+
+        /* ============================================================
+           Story Creation Form
+           ============================================================ */
+        .create-form {
+            background: var(--bg-card);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            padding: 32px;
+            margin-bottom: 32px;
+        }
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            margin-bottom: 16px;
+        }
+        .form-row.full { grid-template-columns: 1fr; }
+
+        .form-group label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 6px;
+            font-size: 0.9rem;
+            color: var(--text);
+        }
+        .form-group input,
+        .form-group textarea,
+        .form-group select {
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid #E8E8E8;
+            border-radius: var(--radius-sm);
+            font-family: inherit;
+            font-size: 1rem;
+            transition: border-color 0.2s;
+            background: #FAFAFA;
+        }
+        .form-group input:focus,
+        .form-group textarea:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: var(--primary);
+            background: white;
+        }
+        .form-group textarea { resize: vertical; min-height: 80px; }
+
+        .btn {
+            padding: 14px 32px;
+            border: none;
+            border-radius: var(--radius-sm);
+            font-family: inherit;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+            color: white;
+            box-shadow: 0 4px 16px rgba(108,99,255,0.3);
+        }
+        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 6px 24px rgba(108,99,255,0.4); }
+        .btn-primary:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+        .btn-secondary {
+            background: white;
+            color: var(--primary);
+            border: 2px solid var(--primary);
+        }
+        .btn-secondary:hover { background: #F0EEFF; }
+
+        .style-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 8px;
+        }
+        .chip {
+            padding: 6px 16px;
+            border-radius: 20px;
+            border: 2px solid #E8E8E8;
+            background: white;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-family: inherit;
+        }
+        .chip:hover { border-color: var(--primary); }
+        .chip.active {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+
+        /* ============================================================
+           Loading State
+           ============================================================ */
+        .loading {
+            text-align: center;
+            padding: 80px 0;
+        }
+        .loading-spinner {
+            width: 64px;
+            height: 64px;
+            border: 4px solid #E8E8E8;
+            border-top: 4px solid var(--primary);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 24px;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .loading h3 { color: var(--primary); margin-bottom: 8px; }
+        .loading p { color: var(--text-light); }
+
+        /* ============================================================
+           Storybook Viewer
+           ============================================================ */
+        .storybook {
+            background: var(--bg-card);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow-lg);
+            overflow: hidden;
+        }
+        .storybook-header {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: white;
+            padding: 32px;
+            text-align: center;
+        }
+        .storybook-header h2 {
+            font-family: 'Caveat', cursive;
+            font-size: 2.4rem;
+            margin-bottom: 4px;
+        }
+        .storybook-header p { opacity: 0.85; font-size: 0.95rem; }
+
+        .scene {
+            padding: 32px;
+            border-bottom: 1px solid #F0F0F0;
+            animation: fadeIn 0.5s ease-out;
+        }
+        .scene:last-child { border-bottom: none; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(16px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .scene-number {
+            display: inline-block;
+            background: var(--accent);
+            color: var(--text);
+            font-weight: 700;
+            font-size: 0.8rem;
+            padding: 4px 12px;
+            border-radius: 20px;
+            margin-bottom: 12px;
+        }
+        .scene-title {
+            font-family: 'Caveat', cursive;
+            font-size: 1.6rem;
+            color: var(--primary-dark);
+            margin-bottom: 12px;
+        }
+        .scene-narrative {
+            font-size: 1.1rem;
+            line-height: 1.7;
+            color: var(--text);
+            margin-bottom: 20px;
+        }
+        .scene-image {
+            width: 100%;
+            max-width: 600px;
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            margin: 0 auto;
+            display: block;
+        }
+
+        /* ============================================================
+           Refinement Panel
+           ============================================================ */
+        .refine-panel {
+            background: var(--bg-card);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            padding: 24px;
+            margin-top: 24px;
+        }
+        .refine-panel h3 {
+            font-size: 1.1rem;
+            margin-bottom: 12px;
+            color: var(--primary-dark);
+        }
+        .refine-input-row {
+            display: flex;
+            gap: 12px;
+        }
+        .refine-input-row input {
+            flex: 1;
+            padding: 12px 16px;
+            border: 2px solid #E8E8E8;
+            border-radius: var(--radius-sm);
+            font-family: inherit;
+            font-size: 1rem;
+        }
+        .refine-input-row input:focus { outline: none; border-color: var(--primary); }
+
+        .refine-suggestions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 12px;
+        }
+        .suggestion-chip {
+            padding: 6px 14px;
+            border-radius: 20px;
+            border: 1px solid #E0E0E0;
+            background: #FAFAFA;
+            font-size: 0.82rem;
+            cursor: pointer;
+            font-family: inherit;
+            transition: all 0.2s;
+        }
+        .suggestion-chip:hover {
+            border-color: var(--primary);
+            background: #F0EEFF;
+        }
+
+        /* ============================================================
+           Error State
+           ============================================================ */
+        .error {
+            background: #FFF0F0;
+            border: 2px solid #FFCDD2;
+            border-radius: var(--radius-sm);
+            padding: 20px;
+            text-align: center;
+            color: #C62828;
+        }
+
+        /* ============================================================
+           Responsive
+           ============================================================ */
+        @media (max-width: 768px) {
+            .form-row { grid-template-columns: 1fr; }
+            .header h1 { font-size: 2rem; }
+            .storybook-header h2 { font-size: 1.8rem; }
+            .scene { padding: 20px; }
+            .refine-input-row { flex-direction: column; }
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useCallback } = React;
+
+        // ================================================================
+        // Configuration
+        // ================================================================
+        const API_BASE = window.location.hostname === 'localhost'
+            ? 'http://localhost:8000'
+            : ''; // In production, frontend and API are served from same origin or configure here
+
+        // ================================================================
+        // Art Style Options
+        // ================================================================
+        const ART_STYLES = [
+            { label: "Watercolor", value: "warm watercolor children's book illustration" },
+            { label: "Cartoon", value: "colorful cartoon illustration with bold outlines" },
+            { label: "Pixel Art", value: "cute pixel art style with bright colors" },
+            { label: "Storybook Classic", value: "classic storybook illustration like Beatrix Potter" },
+            { label: "Anime", value: "soft anime-inspired children's illustration" },
+            { label: "3D Render", value: "Pixar-style 3D rendered illustration" },
+        ];
+
+        const EDIT_SUGGESTIONS = [
+            "Make the colors brighter and more vibrant",
+            "Change the setting to outer space",
+            "Add a funny sidekick character",
+            "Make the ending more surprising",
+            "Change the art style to cartoon",
+            "Add more dialogue between characters",
+        ];
+
+        // ================================================================
+        // StoryCreationForm Component
+        // ================================================================
+        function StoryCreationForm({ onSubmit, isLoading }) {
+            const [theme, setTheme] = useState('');
+            const [characterName, setCharacterName] = useState('');
+            const [characterTraits, setCharacterTraits] = useState('');
+            const [numScenes, setNumScenes] = useState(5);
+            const [ageRange, setAgeRange] = useState('4-7');
+            const [artStyle, setArtStyle] = useState(ART_STYLES[0].value);
+            const [customInstructions, setCustomInstructions] = useState('');
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                onSubmit({
+                    theme,
+                    character_name: characterName,
+                    character_traits: characterTraits,
+                    num_scenes: numScenes,
+                    age_range: ageRange,
+                    art_style: artStyle,
+                    custom_instructions: customInstructions,
+                });
+            };
+
+            return (
+                <form className="create-form" onSubmit={handleSubmit}>
+                    <div className="form-row full">
+                        <div className="form-group">
+                            <label>✨ What story would you like?</label>
+                            <textarea
+                                value={theme}
+                                onChange={(e) => setTheme(e.target.value)}
+                                placeholder="A brave little dragon named Ember who dreams of becoming an astronaut and goes on an adventure to the moon..."
+                                rows={3}
+                                required
+                            />
+                        </div>
+                    </div>
+
+                    <div className="form-row">
+                        <div className="form-group">
+                            <label>🐉 Character Name</label>
+                            <input
+                                type="text"
+                                value={characterName}
+                                onChange={(e) => setCharacterName(e.target.value)}
+                                placeholder="e.g., Ember"
+                            />
+                        </div>
+                        <div className="form-group">
+                            <label>🎨 Character Appearance</label>
+                            <input
+                                type="text"
+                                value={characterTraits}
+                                onChange={(e) => setCharacterTraits(e.target.value)}
+                                placeholder="e.g., a small green dragon with big orange eyes"
+                            />
+                        </div>
+                    </div>
+
+                    <div className="form-row">
+                        <div className="form-group">
+                            <label>📖 Number of Scenes</label>
+                            <select value={numScenes} onChange={(e) => setNumScenes(parseInt(e.target.value))}>
+                                {[3, 4, 5, 6, 7, 8].map(n => (
+                                    <option key={n} value={n}>{n} scenes</option>
+                                ))}
+                            </select>
+                        </div>
+                        <div className="form-group">
+                            <label>👶 Age Range</label>
+                            <select value={ageRange} onChange={(e) => setAgeRange(e.target.value)}>
+                                <option value="3-5">3-5 years</option>
+                                <option value="4-7">4-7 years</option>
+                                <option value="6-9">6-9 years</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div className="form-group" style={{marginBottom: 16}}>
+                        <label>🖌️ Art Style</label>
+                        <div className="style-chips">
+                            {ART_STYLES.map((style) => (
+                                <button
+                                    type="button"
+                                    key={style.value}
+                                    className={`chip ${artStyle === style.value ? 'active' : ''}`}
+                                    onClick={() => setArtStyle(style.value)}
+                                >
+                                    {style.label}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+
+                    <div className="form-row full">
+                        <div className="form-group">
+                            <label>💬 Additional Instructions (optional)</label>
+                            <input
+                                type="text"
+                                value={customInstructions}
+                                onChange={(e) => setCustomInstructions(e.target.value)}
+                                placeholder="e.g., Include a lesson about sharing, make it funny..."
+                            />
+                        </div>
+                    </div>
+
+                    <button type="submit" className="btn btn-primary" disabled={isLoading || !theme.trim()}>
+                        {isLoading ? '🪄 Creating your story...' : '📚 Create My Story'}
+                    </button>
+                </form>
+            );
+        }
+
+        // ================================================================
+        // StoryViewer Component
+        // ================================================================
+        function StoryViewer({ story }) {
+            return (
+                <div className="storybook">
+                    <div className="storybook-header">
+                        <h2>{story.title}</h2>
+                        <p>{story.theme}</p>
+                    </div>
+
+                    {story.scenes.map((scene, index) => (
+                        <div
+                            className="scene"
+                            key={index}
+                            style={{ animationDelay: `${index * 0.1}s` }}
+                        >
+                            <span className="scene-number">Scene {scene.scene_number}</span>
+                            <h3 className="scene-title">{scene.title}</h3>
+                            <p className="scene-narrative">{scene.narrative}</p>
+                            {scene.image_base64 && (
+                                <img
+                                    className="scene-image"
+                                    src={`data:${scene.image_mime_type};base64,${scene.image_base64}`}
+                                    alt={`Illustration for ${scene.title}`}
+                                    loading="lazy"
+                                />
+                            )}
+                        </div>
+                    ))}
+                </div>
+            );
+        }
+
+        // ================================================================
+        // RefinePanel Component
+        // ================================================================
+        function RefinePanel({ storyId, onRefine, isLoading }) {
+            const [editInstruction, setEditInstruction] = useState('');
+
+            const handleSubmit = () => {
+                if (editInstruction.trim()) {
+                    onRefine(storyId, editInstruction);
+                    setEditInstruction('');
+                }
+            };
+
+            return (
+                <div className="refine-panel">
+                    <h3>✏️ Edit Your Story</h3>
+                    <div className="refine-input-row">
+                        <input
+                            type="text"
+                            value={editInstruction}
+                            onChange={(e) => setEditInstruction(e.target.value)}
+                            placeholder="e.g., Make the dragon purple, add a rainbow..."
+                            onKeyDown={(e) => e.key === 'Enter' && handleSubmit()}
+                            disabled={isLoading}
+                        />
+                        <button
+                            className="btn btn-primary"
+                            onClick={handleSubmit}
+                            disabled={isLoading || !editInstruction.trim()}
+                        >
+                            {isLoading ? '🔄 Updating...' : '✨ Apply Edit'}
+                        </button>
+                    </div>
+                    <div className="refine-suggestions">
+                        {EDIT_SUGGESTIONS.map((suggestion) => (
+                            <button
+                                key={suggestion}
+                                className="suggestion-chip"
+                                onClick={() => setEditInstruction(suggestion)}
+                                disabled={isLoading}
+                            >
+                                {suggestion}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+            );
+        }
+
+        // ================================================================
+        // Main App
+        // ================================================================
+        function App() {
+            const [story, setStory] = useState(null);
+            const [isLoading, setIsLoading] = useState(false);
+            const [isRefining, setIsRefining] = useState(false);
+            const [error, setError] = useState(null);
+
+            const handleCreateStory = useCallback(async (formData) => {
+                setIsLoading(true);
+                setError(null);
+                setStory(null);
+
+                try {
+                    const response = await fetch(`${API_BASE}/api/story/create`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(formData),
+                    });
+
+                    if (!response.ok) {
+                        const err = await response.json();
+                        throw new Error(err.detail || 'Story generation failed');
+                    }
+
+                    const data = await response.json();
+                    setStory(data);
+                } catch (err) {
+                    setError(err.message);
+                } finally {
+                    setIsLoading(false);
+                }
+            }, []);
+
+            const handleRefine = useCallback(async (storyId, editInstruction) => {
+                setIsRefining(true);
+                setError(null);
+
+                try {
+                    const response = await fetch(`${API_BASE}/api/story/${storyId}/refine`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ edit_instruction: editInstruction }),
+                    });
+
+                    if (!response.ok) {
+                        const err = await response.json();
+                        throw new Error(err.detail || 'Story refinement failed');
+                    }
+
+                    const data = await response.json();
+                    setStory(data);
+                } catch (err) {
+                    setError(err.message);
+                } finally {
+                    setIsRefining(false);
+                }
+            }, []);
+
+            const handleNewStory = () => {
+                setStory(null);
+                setError(null);
+            };
+
+            return (
+                <div className="app-container">
+                    <header className="header">
+                        <h1>📚 StoryForge</h1>
+                        <p>AI-powered illustrated storybooks, created in seconds</p>
+                        <span className="badge">Powered by Gemini Interleaved Output</span>
+                    </header>
+
+                    {!story && !isLoading && (
+                        <StoryCreationForm onSubmit={handleCreateStory} isLoading={isLoading} />
+                    )}
+
+                    {isLoading && (
+                        <div className="loading">
+                            <div className="loading-spinner" />
+                            <h3>Creating your story...</h3>
+                            <p>Gemini is writing and illustrating your storybook. This usually takes 30-60 seconds.</p>
+                        </div>
+                    )}
+
+                    {error && (
+                        <div className="error">
+                            <p><strong>Something went wrong:</strong> {error}</p>
+                            <button className="btn btn-secondary" onClick={() => setError(null)} style={{marginTop: 12}}>
+                                Try Again
+                            </button>
+                        </div>
+                    )}
+
+                    {story && !isLoading && (
+                        <>
+                            <div style={{ textAlign: 'right', marginBottom: 16 }}>
+                                <button className="btn btn-secondary" onClick={handleNewStory}>
+                                    ← New Story
+                                </button>
+                            </div>
+                            <StoryViewer story={story} />
+                            <RefinePanel
+                                storyId={story.id}
+                                onRefine={handleRefine}
+                                isLoading={isRefining}
+                            />
+                        </>
+                    )}
+                </div>
+            );
+        }
+
+        // Mount the app
+        ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+    </script>
+</body>
+</html>
